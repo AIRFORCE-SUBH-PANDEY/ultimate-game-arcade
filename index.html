@@ -255,10 +255,10 @@ syncMusicButton();
 
 /* ---------- competitive Snake multiplayer ---------- */
 const MP_SERVER_URL='wss://snake-server.onrender.com';
-let mpSocket=null,mpActive=false,mpPlayerId=null,mpState=null,mpEndShown=false;
+let mpSocket=null,mpActive=false,mpPlayerId=null,mpState=null,mpEndShown=false,mpInGame=false;
 function mpStatus(message){$('#mp-status').textContent=message}
 function mpReset(closeSocket=true){
-  mpActive=false;mpPlayerId=null;mpState=null;mpEndShown=false;
+  mpActive=false;mpPlayerId=null;mpState=null;mpEndShown=false;mpInGame=false;
   if(closeSocket&&mpSocket){try{if(mpSocket.readyState===WebSocket.OPEN)mpSocket.send(JSON.stringify({type:'leave'}));mpSocket.close()}catch(e){}}
   mpSocket=null;cv.classList.remove('mp-board');
 }
@@ -287,7 +287,7 @@ function mpConnect(action){
         mpStatus('Waiting for Player 2 · Room '+msg.room);
         return;
       }
-      if(cur!=='snake')go('play','SNAKE / 1V1',0);
+      if(msg.status==='playing'&&!mpInGame){go('play','SNAKE / 1V1',0);mpInGame=true;}
       $('#pz').classList.add('hidden');$('#musicToggle').classList.remove('hidden');
       startSnakeMusic();cv.classList.add('mp-board');
       cv.width=msg.width*B;cv.height=msg.height*B;
