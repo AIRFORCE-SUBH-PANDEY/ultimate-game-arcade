@@ -82,6 +82,15 @@ canvas{display:block;touch-action:none}
 }
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* Competitive Snake lobby and responsive 1v1 board */
+#mp-panel{border:1px solid rgba(56,225,255,.35);border-radius:18px;padding:14px;background:linear-gradient(145deg,rgba(15,45,85,.62),rgba(25,14,58,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+#mp-panel .lab{color:#72e8ff}
+#mp-status{font-size:12px;color:var(--mute);font-weight:800;min-height:20px;margin:8px 2px}
+#mp-room{width:100%;box-sizing:border-box;text-align:center;text-transform:uppercase;letter-spacing:5px;font:900 18px Bungee,sans-serif;background:#100d2c;color:#fff;border:1px solid var(--edge);border-radius:12px;padding:12px;margin:5px 0 8px}
+#mp-panel .mp-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#mp-panel .btn{font-size:12px;padding:11px 8px}
+#cv.mp-board{width:min(100%,560px);height:auto;max-height:100%;object-fit:contain}
 </style>
 </head>
 <body>
@@ -109,7 +118,17 @@ canvas{display:block;touch-action:none}
     <input class="name" id="pname" maxlength="12" placeholder="Your player name">
     <details><summary>Top players</summary><div id="lb-s"></div></details>
     <details><summary>Achievements</summary><div id="ach"></div></details>
-    <button class="btn" id="go">Start game</button>
+    <button class="btn" id="go">Start solo game</button>
+    <div id="mp-panel">
+      <div class="lab">⚔ COMPETITIVE SNAKE · 1 VS 1</div>
+      <p class="hint" style="margin:0 0 10px">Race for food. Avoid walls, your own tail and your rival. Last snake alive wins.</p>
+      <input class="name" id="mp-room" maxlength="5" placeholder="ROOM CODE (JOIN)" autocomplete="off" aria-label="Room code">
+      <div class="mp-actions">
+        <button class="btn" id="mp-create">Create room</button>
+        <button class="btn ghost" id="mp-join">Join room</button>
+      </div>
+      <div id="mp-status" role="status" aria-live="polite">Create a room and share its 5-character code.</div>
+    </div>
   </section>
 
   <section id="play" class="screen hidden" style="padding:0;gap:0">
@@ -139,7 +158,7 @@ function go(id,title,pause){
   $('#pz').classList.toggle('hidden',!pause);
   $('#musicToggle').classList.toggle('hidden',id!=='play'||cur!=='snake');
 }
-function home(){clearInterval(timer);clearTimeout(aiTimer);stopSnakeMusic();hideOv();cur=null;go('hub','ARCADE HUB');const b=lb()[0];$('#best').textContent=b?`Best: ${b.score} by ${b.name}`:'Eat, grow, don\'t crash'}
+function home(){if(mpSocket)mpReset();clearInterval(timer);clearTimeout(aiTimer);stopSnakeMusic();hideOv();cur=null;go('hub','ARCADE HUB');const b=lb()[0];$('#best').textContent=b?`Best: ${b.score} by ${b.name}`:'Eat, grow, don\'t crash'}
 function hideOv(){$('#ov').classList.add('hidden')}
 function overlay(o){
   $('#ov').innerHTML=`<div class="ovc"><div class="ico">${o.ico}</div><h2>${o.t}</h2><p>${o.s}</p>${o.b||''}<button class="btn" id="ovp">${o.pl}</button><button class="btn ghost" id="ovq">Back to hub</button></div>`;
@@ -234,6 +253,89 @@ document.addEventListener('visibilitychange',()=>{
 });
 syncMusicButton();
 
+/* ---------- competitive Snake multiplayer ---------- */
+const MP_SERVER_URL='wss://snake-server.onrender.com';
+let mpSocket=null,mpActive=false,mpPlayerId=null,mpState=null,mpEndShown=false;
+function mpStatus(message){$('#mp-status').textContent=message}
+function mpReset(closeSocket=true){
+  mpActive=false;mpPlayerId=null;mpState=null;mpEndShown=false;
+  if(closeSocket&&mpSocket){try{if(mpSocket.readyState===WebSocket.OPEN)mpSocket.send(JSON.stringify({type:'leave'}));mpSocket.close()}catch(e){}}
+  mpSocket=null;cv.classList.remove('mp-board');
+}
+function mpConnect(action){
+  mpReset();
+  const name=($('#pname').value.trim()||'Player').slice(0,12);
+  mpStatus('Connecting to the multiplayer server…');
+  let ws;
+  try{ws=new WebSocket(MP_SERVER_URL)}catch(e){mpStatus('Could not open the server connection.');return}
+  mpSocket=ws;
+  ws.addEventListener('open',()=>{
+    ws.send(JSON.stringify({type:action,name,room:$('#mp-room').value.trim().toUpperCase()}));
+    mpStatus(action==='create'?'Creating your room…':'Joining room…');
+  });
+  ws.addEventListener('message',event=>{
+    let msg;try{msg=JSON.parse(event.data)}catch(e){return}
+    if(msg.type==='error'){mpStatus(msg.message);return}
+    if(msg.type==='created'||msg.type==='joined'){
+      mpPlayerId=msg.playerId;$('#mp-room').value=msg.room;
+      mpStatus(msg.type==='created'?'Room '+msg.room+' created. Share the code and wait for Player 2.':'Joined '+msg.room+'. Starting match…');
+      return;
+    }
+    if(msg.type==='state'||msg.type==='start'){
+      mpState=msg;mpActive=true;
+      if(msg.status==='waiting'){
+        mpStatus('Waiting for Player 2 · Room '+msg.room);
+        return;
+      }
+      if(cur!=='snake')go('play','SNAKE / 1V1',0);
+      $('#pz').classList.add('hidden');$('#musicToggle').classList.remove('hidden');
+      startSnakeMusic();cv.classList.add('mp-board');
+      cv.width=msg.width*B;cv.height=msg.height*B;
+      drawCompetitive();
+      if(msg.status==='over')mpFinish(msg);
+      return;
+    }
+  });
+  ws.addEventListener('close',()=>{
+    if(mpActive&&(!mpState||mpState.status!=='over'))mpStatus('Disconnected from server. Return to lobby and reconnect.');
+  });
+  ws.addEventListener('error',()=>mpStatus('Server unavailable. The multiplayer server may still need deployment on Render.'));
+}
+function mpSendDirection(x,y){
+  if(mpSocket&&mpSocket.readyState===WebSocket.OPEN)mpSocket.send(JSON.stringify({type:'direction',direction:{x,y}}));
+}
+function drawCompetitive(){
+  if(!mpState)return;
+  const T=THM[cfg.theme];cx.fillStyle=T.bg;cx.fillRect(0,0,cv.width,cv.height);
+  cx.fillStyle=T.g;
+  for(let x=0;x<mpState.width;x++)for(let y=0;y<mpState.height;y++)cx.fillRect(x*B+B/2-1,y*B+B/2-1,2,2);
+  if(mpState.food)dot(mpState.food.x,mpState.food.y,B/2-3,'#ffc93c',15);
+  const me=mpState.players.find(p=>p.id===mpPlayerId);
+  const rival=mpState.players.find(p=>p.id!==mpPlayerId);
+  mpState.players.forEach(p=>{
+    p.snake.forEach((seg,i)=>{
+      const head=i===p.snake.length-1;
+      dot(seg.x,seg.y,B/2-1,p.color,head?15:0);
+      if(head){
+        cx.fillStyle='#fff';cx.beginPath();cx.arc(seg.x*B+B/2-3,seg.y*B+B/2-2,2.5,0,7);cx.arc(seg.x*B+B/2+3,seg.y*B+B/2-2,2.5,0,7);cx.fill();
+      }
+    });
+  });
+  $('#sc').textContent=me?me.score:0;
+  $('#sp').textContent='1 VS 1';
+  $('#bf').textContent=rival?'RIVAL '+rival.score:'WAITING';
+  const stage=$('#stage');stage.setAttribute('aria-label','Competitive Snake match. You are cyan; opponent is pink.');
+}
+function mpFinish(msg){
+  if(mpEndShown)return;mpEndShown=true;stopSnakeMusic();
+  const me=msg.players.find(p=>p.id===mpPlayerId),winner=msg.players.find(p=>p.id===msg.winner);
+  const drawMatch=!winner;
+  const title=drawMatch?'DRAW':winner&&winner.id===mpPlayerId?'VICTORY!':'DEFEAT';
+  overlay({ico:drawMatch?'🤝':winner&&winner.id===mpPlayerId?'🏆':'💥',t:title,s:(msg.reason||'Match complete')+' · '+msg.players.map(p=>p.name+': '+p.score).join(' vs '),pl:'Back to lobby',pf:()=>{mpReset();go('setup','SNAKE');renderLists();mpStatus('Create a room or join your opponent.')}});
+}
+$('#mp-create').onclick=()=>mpConnect('create');
+$('#mp-join').onclick=()=>{if($('#mp-room').value.trim().length!==5){mpStatus('Enter the 5-character room code first.');return}mpConnect('join')};
+
 /* ---------- snake game ---------- */
 const B=20,cv=$('#cv'),cx=cv.getContext('2d');
 let cols,rows,S;
@@ -242,6 +344,7 @@ const FOOD={'#38e1ff':'#ffc93c','#ff4f8b':'#5df2a6','#5df2a6':'#ff4f8b','#ffc93c
 const occ=(x,y)=>S.snake.some(s=>s.x===x&&s.y===y)||S.traps.some(s=>s.x===x&&s.y===y)||(S.food&&S.food.x===x&&S.food.y===y)||(S.pu&&S.pu.x===x&&S.pu.y===y);
 function free(){let x,y,n=0;do{x=Math.random()*cols|0;y=Math.random()*rows|0}while(occ(x,y)&&++n<500);return{x,y}}
 function startSnake(){
+  if(mpSocket)mpReset();
   go('play','SNAKE',1);hideOv();startSnakeMusic();
   const st=$('#stage');cols=Math.max(10,(st.clientWidth-4)/B|0);rows=Math.max(12,(st.clientHeight-4)/B|0);
   cv.width=cols*B;cv.height=rows*B;
@@ -257,13 +360,14 @@ function spawn(){
   if(!S.pu&&Math.random()<.35){S.pu={...free(),t:PK[Math.random()*PK.length|0]};S.life=80}
 }
 function turn(x,y){
+  if(mpActive){mpSendDirection(x,y);return}
   if(!S||S.over||S.pause||cur!=='snake')return;
   const l=S.q.length?S.q[S.q.length-1]:S.dir;
   if((x===-l.x&&y===-l.y)||(x===l.x&&y===l.y)||S.q.length>1)return;
   S.q.push({x,y});
 }
 function tick(){
-  if(S.pause||S.over)return;
+  if(mpActive||S.pause||S.over)return;
   if(S.bt>0&&--S.bt===0)S.buff=null;
   if(S.pu&&--S.life<=0)S.pu=null;
   if(S.q.length)S.dir=S.q.shift();
@@ -312,6 +416,7 @@ function draw(){
   });
 }
 function over(reason){
+  if(mpActive)return;
   S.over=1;clearInterval(timer);stopSnakeMusic();
   const name=($('#pname').value.trim()||'Player').slice(0,12),prev=lb()[0];
   let list=lb();
