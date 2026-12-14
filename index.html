@@ -83,7 +83,7 @@ canvas{display:block;touch-action:none}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 
-/* Competitive Snake lobby and responsive 1v1 board */
+/* Competitive Snake lobby and responsive multiplayer board */
 #mp-panel{border:1px solid rgba(56,225,255,.35);border-radius:18px;padding:14px;background:linear-gradient(145deg,rgba(15,45,85,.62),rgba(25,14,58,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
 #mp-panel .lab{color:#72e8ff}
 #mp-status{font-size:12px;color:var(--mute);font-weight:800;min-height:20px;margin:8px 2px}
@@ -119,13 +119,13 @@ canvas{display:block;touch-action:none}
     <details><summary>Achievements</summary><div id="ach"></div></details>
     <button class="btn" id="go">Start solo game</button>
     <div id="mp-panel">
-      <div class="lab">⚔ MULTIPLAYER SNAKE · MULTIPLAYER</div>
+      <div class="lab">⚔ MULTIPLAYER SNAKE · UP TO 8 PLAYERS</div>
       <div class="mode-label">MATCH RULES</div>
       <div class="modebar" id="mp-modebar">
         <button class="chip on" data-mp-mode="classic" type="button">⚔ Classic · All rules</button>
         <button class="chip" data-mp-mode="friendly" type="button">🤝 Friendly · No rival crash</button>
       </div>
-      <p class="hint" id="mp-mode-hint" style="margin:0 0 10px">Classic: collisions with your rival are active. Last snake alive wins.</p>
+      <p class="hint" id="mp-mode-hint" style="margin:0 0 10px">Classic: collisions with every rival are active. First crash ends the match; highest-scoring survivor wins.</p>
       <input class="name" id="mp-room" maxlength="5" placeholder="ROOM CODE (JOIN)" autocomplete="off" aria-label="Room code">
       <div class="mp-actions">
         <button class="btn" id="mp-create">Create room</button>
@@ -267,7 +267,7 @@ function mpSetMode(mode){
   $$('[data-mp-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mpMode===mpMode));
   $('#mp-mode-hint').textContent=mpMode==='friendly'
     ?'Friendly: you can pass through your rival. Your own snake can still crash into itself.'
-    :'Classic: rival collisions, head-on crashes and self-collisions are active.';
+    :'Classic: rival collisions, head-on crashes and self-collisions are active. First crash ends the match.';
 }
 $$('[data-mp-mode]').forEach(b=>b.onclick=()=>mpSetMode(b.dataset.mpMode));
 mpSetMode('classic');
