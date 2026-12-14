@@ -263,12 +263,12 @@ let mpSocket=null,mpActive=false,mpPlayerId=null,mpState=null,mpEndShown=false,m
 function mpStatus(message){$('#mp-status').textContent=message}
 function mpSetMode(mode){
   mpMode=mode==='friendly'?'friendly':'classic';
-  $('[data-mp-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mpMode===mpMode));
+  $$('[data-mp-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mpMode===mpMode));
   $('#mp-mode-hint').textContent=mpMode==='friendly'
     ?'Friendly: you can pass through your rival. Your own snake can still crash into itself.'
     :'Classic: rival collisions, head-on crashes and self-collisions are active.';
 }
-$('[data-mp-mode]').forEach(b=>b.onclick=()=>mpSetMode(b.dataset.mpMode));
+$$('[data-mp-mode]').forEach(b=>b.onclick=()=>mpSetMode(b.dataset.mpMode));
 mpSetMode('classic');
 function mpReset(closeSocket=true){
   mpActive=false;mpPlayerId=null;mpState=null;mpEndShown=false;mpInGame=false;
