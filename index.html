@@ -119,8 +119,13 @@ canvas{display:block;touch-action:none}
     <details><summary>Achievements</summary><div id="ach"></div></details>
     <button class="btn" id="go">Start solo game</button>
     <div id="mp-panel">
-      <div class="lab">⚔ COMPETITIVE SNAKE · 1 VS 1</div>
-      <p class="hint" style="margin:0 0 10px">Race for food. Avoid walls, your own tail and your rival. Last snake alive wins.</p>
+      <div class="lab">⚔ MULTIPLAYER SNAKE · 1 VS 1</div>
+      <div class="mode-label">MATCH RULES</div>
+      <div class="modebar" id="mp-modebar">
+        <button class="chip on" data-mp-mode="classic" type="button">⚔ Classic · All rules</button>
+        <button class="chip" data-mp-mode="friendly" type="button">🤝 Friendly · No rival crash</button>
+      </div>
+      <p class="hint" id="mp-mode-hint" style="margin:0 0 10px">Classic: collisions with your rival are active. Last snake alive wins.</p>
       <input class="name" id="mp-room" maxlength="5" placeholder="ROOM CODE (JOIN)" autocomplete="off" aria-label="Room code">
       <div class="mp-actions">
         <button class="btn" id="mp-create">Create room</button>
@@ -254,8 +259,17 @@ syncMusicButton();
 
 /* ---------- competitive Snake multiplayer ---------- */
 const MP_SERVER_URL='wss://snake-server-p3x7.onrender.com';
-let mpSocket=null,mpActive=false,mpPlayerId=null,mpState=null,mpEndShown=false,mpInGame=false;
+let mpSocket=null,mpActive=false,mpPlayerId=null,mpState=null,mpEndShown=false,mpInGame=false,mpMode='classic';
 function mpStatus(message){$('#mp-status').textContent=message}
+function mpSetMode(mode){
+  mpMode=mode==='friendly'?'friendly':'classic';
+  $('[data-mp-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mpMode===mpMode));
+  $('#mp-mode-hint').textContent=mpMode==='friendly'
+    ?'Friendly: you can pass through your rival. Your own snake can still crash into itself.'
+    :'Classic: rival collisions, head-on crashes and self-collisions are active.';
+}
+$('[data-mp-mode]').forEach(b=>b.onclick=()=>mpSetMode(b.dataset.mpMode));
+mpSetMode('classic');
 function mpReset(closeSocket=true){
   mpActive=false;mpPlayerId=null;mpState=null;mpEndShown=false;mpInGame=false;
   if(closeSocket&&mpSocket){try{if(mpSocket.readyState===WebSocket.OPEN)mpSocket.send(JSON.stringify({type:'leave'}));mpSocket.close()}catch(e){}}
@@ -269,7 +283,7 @@ function mpConnect(action){
   try{ws=new WebSocket(MP_SERVER_URL)}catch(e){mpStatus('Could not open the server connection.');return}
   mpSocket=ws;
   ws.addEventListener('open',()=>{
-    ws.send(JSON.stringify({type:action,name,room:$('#mp-room').value.trim().toUpperCase()}));
+    ws.send(JSON.stringify({type:action,name,room:$('#mp-room').value.trim().toUpperCase(),mode:mpMode}));
     mpStatus(action==='create'?'Creating your room…':'Joining room…');
   });
   ws.addEventListener('message',event=>{
@@ -324,7 +338,7 @@ function drawCompetitive(){
   });
   $('#sc').textContent=me?me.score:0;
   $('#sp').textContent='1 VS 1';
-  $('#bf').textContent=rival?'RIVAL '+rival.score:'WAITING';
+  $('#bf').textContent=(mpState.mode==='friendly'?'FRIEND ':'RIVAL ')+(rival?rival.score:'WAITING');
   const stage=$('#stage');stage.setAttribute('aria-label','Competitive Snake match. You are cyan; opponent is pink.');
 }
 function mpFinish(msg){
