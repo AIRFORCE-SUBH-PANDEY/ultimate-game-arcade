@@ -90,7 +90,7 @@ canvas{display:block;touch-action:none}
 #mp-room{width:100%;box-sizing:border-box;text-align:center;text-transform:uppercase;letter-spacing:5px;font:900 18px Bungee,sans-serif;background:#100d2c;color:#fff;border:1px solid var(--edge);border-radius:12px;padding:12px;margin:5px 0 8px}
 #mp-panel .mp-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #mp-panel .btn{font-size:12px;padding:11px 8px}
-#cv.mp-board{width:min(100%,560px);height:auto;max-height:100%;object-fit:contain}
+#cv.mp-board{width:min(100%,560px);height:auto;max-height:100%;object-fit:contain;image-rendering:pixelated}
 </style>
 </head>
 <body>
@@ -289,7 +289,7 @@ function mpConnect(action){
       if(msg.status==='playing'&&!mpInGame){go('play','SNAKE / 1V1',0);mpInGame=true;}
       $('#pz').classList.add('hidden');$('#musicToggle').classList.remove('hidden');
       startSnakeMusic();cv.classList.add('mp-board');
-      cv.width=msg.width*B;cv.height=msg.height*B;
+      cv.width=msg.width*MP_B;cv.height=msg.height*MP_B;
       drawCompetitive();
       if(msg.status==='over')mpFinish(msg);
       return;
@@ -303,20 +303,22 @@ function mpConnect(action){
 function mpSendDirection(x,y){
   if(mpSocket&&mpSocket.readyState===WebSocket.OPEN)mpSocket.send(JSON.stringify({type:'direction',direction:{x,y}}));
 }
+const MP_B=14;
+function mpDot(x,y,r,color,glow){cx.fillStyle=color;cx.shadowColor=color;cx.shadowBlur=glow||0;cx.beginPath();cx.arc(x*MP_B+MP_B/2,y*MP_B+MP_B/2,r,0,7);cx.fill();cx.shadowBlur=0}
 function drawCompetitive(){
   if(!mpState)return;
   const T=THM[cfg.theme];cx.fillStyle=T.bg;cx.fillRect(0,0,cv.width,cv.height);
   cx.fillStyle=T.g;
-  for(let x=0;x<mpState.width;x++)for(let y=0;y<mpState.height;y++)cx.fillRect(x*B+B/2-1,y*B+B/2-1,2,2);
-  if(mpState.food)dot(mpState.food.x,mpState.food.y,B/2-3,'#ffc93c',15);
+  for(let x=0;x<mpState.width;x++)for(let y=0;y<mpState.height;y++)cx.fillRect(x*MP_B+MP_B/2-1,y*MP_B+MP_B/2-1,2,2);
+  if(mpState.food)mpDot(mpState.food.x,mpState.food.y,MP_B/2-2,'#ffc93c',12);
   const me=mpState.players.find(p=>p.id===mpPlayerId);
   const rival=mpState.players.find(p=>p.id!==mpPlayerId);
   mpState.players.forEach(p=>{
     p.snake.forEach((seg,i)=>{
       const head=i===p.snake.length-1;
-      dot(seg.x,seg.y,B/2-1,p.color,head?15:0);
+      mpDot(seg.x,seg.y,MP_B/2-1,p.color,head?12:0);
       if(head){
-        cx.fillStyle='#fff';cx.beginPath();cx.arc(seg.x*B+B/2-3,seg.y*B+B/2-2,2.5,0,7);cx.arc(seg.x*B+B/2+3,seg.y*B+B/2-2,2.5,0,7);cx.fill();
+        cx.fillStyle='#fff';cx.beginPath();cx.arc(seg.x*MP_B+MP_B/2-2,seg.y*MP_B+MP_B/2-2,2,0,7);cx.arc(seg.x*MP_B+MP_B/2+2,seg.y*MP_B+MP_B/2-2,2,0,7);cx.fill();
       }
     });
   });
