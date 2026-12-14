@@ -317,7 +317,7 @@ function mpConnect(action){
 function mpSendDirection(x,y){
   if(mpSocket&&mpSocket.readyState===WebSocket.OPEN)mpSocket.send(JSON.stringify({type:'direction',direction:{x,y}}));
 }
-const MP_B=14;
+const MP_B=16;
 function mpDot(x,y,r,color,glow){cx.fillStyle=color;cx.shadowColor=color;cx.shadowBlur=glow||0;cx.beginPath();cx.arc(x*MP_B+MP_B/2,y*MP_B+MP_B/2,r,0,7);cx.fill();cx.shadowBlur=0}
 function drawCompetitive(){
   if(!mpState)return;
